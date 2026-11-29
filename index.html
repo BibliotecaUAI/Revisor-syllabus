@@ -868,7 +868,7 @@ async function readSyllabusFiles(files,onProg){const list=[];let total=0;
 const CMAP={programa:[/^programa( academico)?$/],asignatura:[/^asignatura$/],tipo:[/^tipo( de)? bibliografia$/],titulo:[/^titulo autor$/],
   recursos:[/^recursos disponibles$/,/^sumatoria impreso digital$/],fisico:[/^titulo fisico/],electronico:[/^recurso electronico/,/^disponibilidad tit electronicos/],
   hrid:[/^hrid$/],tmat:[/^tipo de material$/],unidad:[/^unidad academica/],version:[/^ano de version$/,/^version ano$/],sigla:[/^sigla/,/^codigo asignatura$/],
-  semestre:[/^semestre/],ciclo:[/^ciclo$/],grado:[/^grado academico$/],anioSyl:[/^ano ed syllabus$/],anioBca:[/^ano ed bca$/],obs:[/^observacion$/],compra:[/^observacion de compra$/]};
+  semestre:[/^semestre/],ciclo:[/^ciclo$/],grado:[/^grado academico$/],anioSyl:[/^ano ed syllabus$/],anioBca:[/^ano ed (bca|btca)$/],obs:[/^observacion$/],compra:[/^observacion de compra$/]};
 function readConsolidado(buf){const wb=XLSX.read(buf,{type:"array",dense:true,cellFormula:false,cellHTML:false,cellStyles:false});
   const sh=wb.SheetNames.find(n=>/^consolidado/i.test(n.trim()))||wb.SheetNames[0];
   const rows=XLSX.utils.sheet_to_json(wb.Sheets[sh],{header:1,defval:"",raw:true});return conFromRows(rows,sh)}
@@ -909,7 +909,7 @@ function readExistencia(rows,f,name){const c={hr:f(/^hrid registro$/),bib:f(/^bi
   if(c.title<0)throw new Error(name+": no tiene la columna «Título»");
   const BAJA=/withdrawn|missing|lost|perdid|retirad|descart/i,ELEC=/e-?book|electr|digital|online|en l[ií]nea/i;const recs=new Map();let n=0,baja=0;
   for(let i=1;i<rows.length;i++){const r=rows[i];const hr=String(r[c.hr]||"").trim();if(!hr)continue;if(c.est>=0&&BAJA.test(r[c.est])){baja++;continue}
-    let x=recs.get(hr);if(!x){x={src:"Existencia",id:hr,title:String(r[c.title]).split(" / ")[0].replace(/\s*[\/:]\s*$/,""),author:c.author>=0?String(r[c.author]):"",isbn:c.isbn>=0?String(r[c.isbn]):"",ed:"",year:c.year>=0?anio(r[c.year]):"",phys:0,elec:0,libs:new Set(),coll:new Set()};recs.set(hr,x)}
+    let x=recs.get(hr);if(!x){x={src:"Existencia",id:hr,title:String(r[c.title]).split(" / ")[0].replace(/\s*[\/:]\s*$/,""),author:c.author>=0?String(r[c.author]):"",isbn:c.isbn>=0?String(r[c.isbn]):"",ed:"",year:c.year>=0?anio(r[c.year]):"",mat:c.mat>=0?String(r[c.mat]||""):"",phys:0,elec:0,libs:new Set(),coll:new Set()};recs.set(hr,x)}
     if(c.mat>=0&&ELEC.test(r[c.mat]))x.elec++;else x.phys++;if(c.bib>=0&&r[c.bib])x.libs.add(String(r[c.bib]));n++}
   return{recs:[...recs.values()],rows:n,baja,tipo:"Existencia"}}
 function buildCatIndex(cat){const idx=new Map(),byId=new Map();cat.recs.forEach((x,i)=>{x.T=toks(x.title);x.A=norm(x.author).split(" ").filter(t=>t.length>2).slice(0,3);x.I=String(x.isbn).replace(/[^0-9Xx ]/g," ").split(/\s+/).filter(z=>z.length>=10);
@@ -996,16 +996,18 @@ function computeProg(P,SYL){const prog=S.con.data.filter(r=>r.programa===P);prog
       if(x.caso!=="Omitido"&&x.disp!=="Sí"){
         const bookish=BOOK.has(x.tmat);
         if(src&&S.cat&&S.cat.byId.has(hrKey(src.hrid))){const rec=S.cat.byId.get(hrKey(src.hrid));const e=edOk(rf.ref,rec.year,rec.ed);
-          if(e.ok){x.fis=rec.phys?1:x.fis;x.ele=rec.elec?1:x.ele;x.disp="Sí";x.fuente+=" · Existencia (HRID)";x.hridTxt=recTxt(rec);x.notas.push("Existencia tiene su HRID: se pone 1.")}
+          if(e.ok){x.fis=rec.phys?1:x.fis;x.ele=rec.elec?1:x.ele;x.disp="Sí";x.fuente+=" · Existencia (HRID)";x.hridTxt=recTxt(rec);x.rec=rec;x.notas.push("Existencia tiene su HRID: se pone 1.")}
           else x.notas.push(`Existencia tiene su HRID, pero en una edición anterior (${e.why}): no se pone 1.`)}
         if(x.disp!=="Sí"&&bookish){const m=catMatch(rf.ref,toks(rf.ref));x.cat=m;
           if(m&&m.score>=70){const e=edOk(rf.ref,m.rec.year,m.rec.ed);
             if(!e.ok)x.notas.push(`${m.rec.src} tiene «${m.rec.title.slice(0,60)}», pero en una edición anterior (${e.why}): no cuenta.`);
-            else if(m.score>=85){x.fis=m.rec.phys?1:0;x.ele=m.rec.elec?1:0;x.disp="Sí";x.fuente=(x.fuente?x.fuente+" · ":"")+m.rec.src+" (título)";x.hridTxt=recTxt(m.rec)}
+            else if(m.score>=85){x.fis=m.rec.phys?1:0;x.ele=m.rec.elec?1:0;x.disp="Sí";x.fuente=(x.fuente?x.fuente+" · ":"")+m.rec.src+" (título)";x.hridTxt=recTxt(m.rec);x.rec=m.rec}
             else{x.disp="Por verificar";x.fuente=(x.fuente?x.fuente+" · ":"")+"revisar parecido";x.notas.push(`Revisar a mano: parecido ${m.score} con «${m.rec.title.slice(0,70)}» (${m.rec.src}).`)}}
           if(x.disp==="No"&&!src)x.fuente=S.cat?"Existencia y Alma: no encontrado":"Sin catálogo cargado";
           if(!S.cat&&!src)x.disp="Por verificar"}
         else if(x.disp!=="Sí"&&!bookish&&!src){x.disp="Por verificar";x.fuente="No se busca en catálogo (otro material)";x.notas.push("Acceso libre por confirmar.")}}
+      /* tipo de material: manda el consolidado; si no lo trae, la base de datos (lo que es de verdad el ejemplar); si no, la cita del syllabus */
+      if(x.rec&&x.rec.mat&&!(src&&src.tmat))x.tmat=matTipo(x.rec.mat);
       if(x.caso==="Omitido")x.disp="—";
       x.compra=x.caso!=="Omitido"&&x.tipoEf==="Básica"&&x.disp==="No"&&BOOK.has(x.tmat);
       x.revisar=est==="revisar"||x.tipoSyl==="Sin indicar"||/^Revisar a mano/.test(x.notas.join(" "))||x.notas.some(n=>/^Revisar/.test(n));
@@ -1198,7 +1200,7 @@ function bindDrop(drop,input,fn){input.onchange=()=>fn([...input.files]);
 function st(id,cls,txt){const e=$(id);e.className="st "+cls;e.innerHTML="<i></i>"+esc(txt)}
 function ready(){$("#go").disabled=!(S.sylFiles&&S.con)}
 /* las existencias y el consolidado se leen en segundo plano y quedan guardados en el navegador (getCat y getCon, al final); si eso no está disponible, se leen como antes */
-async function loadCatalogs(files){let all={recs:[],rows:0,baja:0,tipos:[]};for(const f of files){const c=window.getCat?await getCat(f):readCatalog(await f.arrayBuffer(),f.name);all.recs.push(...c.recs);all.rows+=c.rows;all.baja+=c.baja||0;all.tipos.push(c.tipo)}
+async function loadCatalogs(files){let all={recs:[],rows:0,baja:0,tipos:[]};for(const f of files){const c=window.getCat?await getCat(f):readCatalog(await f.arrayBuffer(),f.name);for(const r of c.recs)all.recs.push(r);all.rows+=c.rows;all.baja+=c.baja||0;all.tipos.push(c.tipo)}
   buildCatIndex(all);return all}
 bindDrop($("#dSyl"),$("#fSyl"),files=>{if(!files.length)return;S.sylFiles=files;$("#nSyl").textContent=files.map(f=>f.name).join(", ");$("#mSyl").textContent=files.length+" archivo(s)";st("#sSyl","ok","Listo");ready()});
 async function loadCon(f){if(!f)return;$("#nCon").textContent=f.name;st("#sCon","","Leyendo en segundo plano…");await sleep(30);
@@ -1253,24 +1255,46 @@ function linkCell(cell,text,url){if(!url){cell.value=text;return}cell.value={tex
 $("#dl").onclick=async()=>{if(!S.res)return;TNUM=0;const R=S.v,wb=new ExcelJS.Workbook();const hoy=new Date().toLocaleDateString("es-CL"),yr=new Date().getFullYear();
   const prog=S.con.data.filter(r=>R.progs.includes(r.programa)),C0=p=>S.con.data.find(r=>r.programa===p)||{},mp=R.progs.length>1,PL=progLabel();
   const tamTxt=x=>(x.tambien||[]).map(t=>t.k+(t.fila?` (fila ${t.fila})`:" (syllabus nuevo)")).join(" · ");const HI=S.con.head.map((h,i)=>[h,i]).filter(([h])=>h);
-  const pos=nm=>HI.findIndex(([h])=>norm(h)===nm);const put=(v,nm,val)=>{const p=pos(nm);if(p>=0)v[p]=val};const get=(v,nm)=>{const p=pos(nm);return p>=0?v[p]:""};
+  /* cada columna se reconoce por sus distintos nombres (el consolidado de pregrado y el de postgrado no los escriben igual) */
+  const ALIAS={"grado academico":/^grado academico$/,"ciclo":/^ciclo$/,"unidad academica":/^unidad academica/,"ano de version":/^(ano de version|version ano)$/,"programa academico":/^programa( academico)?$/,"asignatura":/^asignatura$/,
+    "sigla":/^(sigla|codigo asignatura)/,"semestre academico":/^semestre/,"tipo de bibliografia":/^tipo( de)? bibliografia$/,"titulo autor":/^titulo autor$/,"ano ed syllabus":/^ano ed syllabus$/,"ano ed bca":/^ano ed (bca|btca)$/,
+    "titulo fisico biblioteca":/^titulo fisico/,"recurso electronico digital digitalizados":/^(recurso electronico|disponibilidad tit electronicos)/,"recursos disponibles":/^(recursos disponibles|sumatoria impreso digital)$/,
+    "contabilizacion materiales cobertura":/^contabilizacion/,"hrid":/^hrid$/,"tipo de material":/^tipo de material$/,"observacion":/^observacion$/,"observacion de compra":/^observacion de compra$/,"ano procesamiento":/^ano procesamiento$/,
+    "estado adquisicion":/^estado adquisicion$/,"formato":/^formato$/,"campo calculado":/^campo calculado$/,"cuenta de titulo":/^cuenta de titulo$/,"biblioteca":/^biblioteca$/};
+  const pos=nm=>{const rx=ALIAS[nm];return HI.findIndex(([h])=>rx?rx.test(norm(h)):norm(h)===nm)};const put=(v,nm,val)=>{const p=pos(nm);if(p>=0)v[p]=val};const get=(v,nm)=>{const p=pos(nm);return p>=0?v[p]:""};
   const addObs=(v,t)=>{if(!t)return;const p=pos("observacion");if(p<0)return;const cur=String(v[p]??"").trim();v[p]=cur?(cur.includes(t)?cur:cur+" · "+t):t};
   const fromRaw=r=>HI.map(([h,i])=>r.raw[i]===undefined?"":r.raw[i]);
   const A=["Situación","Programa","Origen","Asignatura (syllabus)","Tipo en syllabus","Candidato a compra","Fila en consolidado","Qué difiere","Qué se debe hacer","Fuente de la disponibilidad","Parecido en consolidado","Parecido en catálogo","También lo pide"];
   const cr=[];
+  /* HRID: va en su columna. Si la fila ya trae un HRID (registro anterior) no se reemplaza; si el encontrado es distinto, ese va a «Observación» */
+  const idDe=rec=>rec.src==="Alma"?"MMS "+rec.id:rec.id;
+  const hridFila=(v,rec)=>{if(!rec)return;const cur=String(get(v,"hrid")??"").trim();
+    if(!cur||/^(sin informaci|no disponible|no aplica)/i.test(cur)){put(v,"hrid",idDe(rec));return}
+    if(hrKey(cur.replace(/^mms\s*/i,""))!==hrKey(rec.id))addObs(v,`${rec.src==="Alma"?"MMS ID":"HRID"} encontrado en la base de datos: ${rec.id} (distinto al registrado)`)};
+  const bibFila=(v,rec)=>{if(rec&&rec.libs&&rec.libs.size&&!String(get(v,"biblioteca")??"").trim())put(v,"biblioteca",[...rec.libs].join(", "))};
+  /* formato: si hay HRID, sale del ejemplar (digital o impreso); si hay que comprar un libro, se prioriza digital; si no es libro, impreso */
+  const formatoDe=x=>x.rec?(x.rec.elec&&!x.rec.phys?"Digital":x.rec.phys&&!x.rec.elec?"Impreso":"Impreso y digital"):x.compra||x.compraUna?(BOOK.has(x.tmat)?"Digital":"Impreso"):"";
+  /* sigla y semestre: de registros anteriores de la misma asignatura en el consolidado; si no hay, la sigla que traiga el syllabus */
+  const vale=s=>{s=String(s??"").trim();return s&&!/^sin info/i.test(s)?s:""};
+  const siglaDe=x=>{const r=S.con.data.find(r=>r.programa===x.prog&&r.asignatura===(x.asigCon||x.asig)&&vale(r.sigla));if(r)return{sigla:vale(r.sigla),sem:vale(r.semestre)};
+    const m=(x.sy.lines||[]).slice(0,60).join(" ").match(/\b(?:sigla|c[oó]digo(?: del curso| de (?:la )?asignatura)?)\s*[:.]?\s*([A-Z]{2,5}[- ]?\d{3,4}[A-Z]?)\b/i);return{sigla:m?m[1].toUpperCase():"",sem:""}};
   for(const x of R.rows){if(x.caso==="Omitido")continue;let v;const c0=C0(x.prog);
-    if(x.caso===C2){v=fromRaw(x.cons);if(x.disp==="Sí"&&x.cons.recursos<=0){put(v,"titulo fisico biblioteca",x.fis);put(v,"recurso electronico digital digitalizados",x.ele);put(v,"recursos disponibles",1)}addObs(v,x.hridTxt)}
-    else{v=HI.map(()=>"");const base={"grado academico":c0.grado||"","ciclo":c0.ciclo||"","unidad academica":c0.unidad||"","ano de version":x.sy.version,"programa academico":x.prog,"asignatura":x.asigCon||x.asig,
-        "sigla":"Sin Informacion","semestre academico":"Sin informacion","tipo de bibliografia":x.tipo==="Sin indicar"?"Básica":x.tipo,"titulo autor":x.ref,"ano ed syllabus":anio(x.ref)||"Sin Informacion",
+    if(x.caso===C2){v=fromRaw(x.cons);if(x.disp==="Sí"&&x.cons.recursos<=0){put(v,"titulo fisico biblioteca",x.fis);put(v,"recurso electronico digital digitalizados",x.ele);put(v,"recursos disponibles",1)}hridFila(v,x.rec);bibFila(v,x.rec);
+      if(x.rec&&!vale(get(v,"formato")))put(v,"formato",formatoDe(x))}
+    else{v=HI.map(()=>"");const sg=siglaDe(x);const base={"grado academico":c0.grado||"","ciclo":c0.ciclo||"","unidad academica":c0.unidad||"","ano de version":x.sy.version,"programa academico":x.prog,"asignatura":x.asigCon||x.asig,
+        "sigla":sg.sigla||"Sin Informacion","semestre academico":sg.sem||"Sin informacion","tipo de bibliografia":x.tipo,"titulo autor":x.ref,"ano ed syllabus":anio(x.ref)||"Sin Informacion",
         "tipo de material":x.tmat,"ano procesamiento":yr,"campo calculado":1,"cuenta de titulo":1};for(const[k,val]of Object.entries(base))put(v,k,val);
-      if(x.est==="otra"){const s=fromRaw(x.otra);for(const k of["ano ed bca","titulo fisico biblioteca","recurso electronico digital digitalizados","recursos disponibles","hrid","tipo de material","observacion"])put(v,k,get(s,k))}
+      if(x.est==="otra"){const s=fromRaw(x.otra);for(const k of["ano ed bca","titulo fisico biblioteca","recurso electronico digital digitalizados","recursos disponibles","hrid","tipo de material","observacion","biblioteca","formato"])put(v,k,get(s,k))}
       else{const bk=BOOK.has(x.tmat);put(v,"titulo fisico biblioteca",x.disp==="Sí"?x.fis:0);put(v,"recurso electronico digital digitalizados",x.disp==="Sí"?x.ele:0);put(v,"recursos disponibles",x.disp==="Sí"?1:0);
-        put(v,"hrid",bk?(x.disp==="Sí"?"Sin Informacion":"No disponible"):"no aplica");put(v,"ano ed bca",bk?(x.cat&&x.disp==="Sí"?(x.cat.rec.year||"Sin Informacion"):"Sin Informacion"):"no aplica");
-        if(!bk)addObs(v,"Acceso libre por confirmar.");else if(x.disp!=="Sí")addObs(v,"No está en Existencia (FOLIO) ni en Ejemplares (Alma).")}
+        put(v,"hrid",bk?(x.disp==="Sí"?"Sin Informacion":"No disponible"):"no aplica");put(v,"ano ed bca",bk?(x.rec&&x.disp==="Sí"?(x.rec.year||"Sin Informacion"):"Sin Informacion"):"no aplica");
+        if(!bk&&!x.rec)addObs(v,"Acceso libre por confirmar.");else if(x.disp!=="Sí")addObs(v,"No está en Existencia (FOLIO) ni en Ejemplares (Alma).")}
       if(x.disp==="Sí"&&x.est==="otra"&&!x.otra.recursos){put(v,"titulo fisico biblioteca",x.fis);put(v,"recurso electronico digital digitalizados",x.ele);put(v,"recursos disponibles",1)}
-      addObs(v,x.hridTxt);put(v,"contabilizacion materiales cobertura",CONTA.has(x.tmat)?1:"");
-      if(x.tipo==="Complementaria"){put(v,"estado adquisicion","Por Definir");put(v,"formato","Por Definir")}
-      if(x.compra)put(v,"observacion de compra","Comprar");else if(x.compraUna)put(v,"observacion de compra","Una sola compra con "+x.compraUna)}
+      hridFila(v,x.rec);bibFila(v,x.rec);
+      /* contabilización: todo material identificado cuenta */
+      put(v,"contabilizacion materiales cobertura",x.tmat&&x.tmat!=="No se puede identificar"?1:0);
+      if(!vale(get(v,"formato"))){const fo=formatoDe(x);put(v,"formato",fo||(x.tipo==="Complementaria"?"Por Definir":""))}
+      if(x.tipo==="Complementaria"||x.compra||x.compraUna){if(!vale(get(v,"estado adquisicion")))put(v,"estado adquisicion","Por Definir")}
+      if(x.compra)put(v,"observacion de compra",BOOK.has(x.tmat)?"Comprar (priorizar digital; si no hay, impreso)":"Comprar");else if(x.compraUna)put(v,"observacion de compra","Una sola compra con "+x.compraUna)}
     if(x.links.length)addObs(v,"Enlace: "+x.links.join(" · "));
     const cons=x.est==="otra"?x.otra:x.cons;
     cr.push({k:norm(x.prog)+"|"+norm(x.asigCon||x.asig),o:0,caso:x.caso,link:x.links[0],a:[x.caso,x.prog,"Syllabus",x.asig,x.tipoSyl,x.compra?"Sí":x.compraUna?"Una sola compra con "+x.compraUna:"No",x.caso===C2&&x.cons?x.cons.fila:(x.est==="otra"?x.otra.fila:"no aplica"),[...(x.caso===C1&&x.est!=="otra"?["No está en el consolidado."]:[]),...x.notas].join(" ")||"—",x.accion,x.fuente,cons?(x.est==="otra"?x.os:x.cs):"",x.cat?x.cat.score:"",tamTxt(x)||"—"],v})}
@@ -1461,6 +1485,39 @@ const _ra=renderAsig;renderAsig=function(live,...a){if(!live&&!S.res)renderLoade
 const _ready=ready;ready=function(){_ready();if(S.sylFiles&&S.sylFiles!==lastFiles){lastFiles=S.sylFiles;renderAsig();listSyl().then(()=>{if(!S.res)renderAsig()})}};
 renderAsig();
 addEventListener("resize",()=>requestAnimationFrame(fitNames));
+/* ===== cruce solo entre los syllabus y la base de datos de la biblioteca (sin consolidado) ===== */
+const CON_HEAD=["Grado Académico","Ciclo","Unidad Academica","Año de Versión","Programa Academico","Asignatura","Sigla","Semestre Académico","Tipo de Bibliografia","Titulo - Autor","Año ed. Syllabus","Año ed. Bca","Titulo Fisico Biblioteca","Recurso Electronico (Digital/Digitalizados)","Recursos Disponibles","Contabilizacion Materiales Cobertura","HRID","Tipo de Material","Observación","Observación Director (a) Docente","Observación de compra","Año Procesamiento","Código de Solicitud de Compra","Fecha de Solicitud","Estado Adquisición","Campo calculado","Formato","Cuenta de Titulo","Biblioteca"];
+/* tipo de material según la base de datos (columna «Tipo de material» de Existencia), con los nombres del consolidado */
+function matTipo(s){const n=norm(s);if(!n||n==="undefined"||n==="none")return"Libro";if(/kindle/.test(n))return"Kindle";if(/e ?book|electron|digital|en linea|online|recurso web/.test(n))return"E-book";if(/revista|seriada|serial|journal|periodic|\bissue\b/.test(n))return"Revistas";
+  if(/tesis|thesis|memoria de titulo/.test(n))return"Tesis";if(/dvd|video|audiovisual|\bcd\b|cd rom|blu ray|grabacion/.test(n))return"Material audiovisual";if(/\bmapa?\b/.test(n))return"Mapa";if(/libro|book|monograf|texto|volumen/.test(n))return"Libro";
+  return String(s).trim().replace(/^./,c=>c.toUpperCase())}
+function conVacio(){const c=conFromRows([CON_HEAD],"Sin consolidado");c.vacio=true;c.nivel="Sin consolidado";return c}
+const soloBase=()=>!!(S.con&&S.con.vacio);
+const _rd3=ready;ready=function(){_rd3();const g=$("#go");if((!S.con||S.con.vacio)&&S.sylFiles&&S.cat&&!S.catLoading)g.disabled=false;g.textContent=(!S.con||S.con.vacio)&&S.cat?"Comparar con la base de datos":"Comparar"};
+/* se arma un consolidado vacío justo antes de comparar (este aviso corre antes que el botón) */
+$("#go").addEventListener("click",()=>{if(!S.con&&S.cat)S.con=conVacio()},true);
+const _ap=assignPrograms;assignPrograms=function(){_ap();if(soloBase())S.syl.forEach(sy=>{sy.prog=sy.folder||"Syllabus cargados";sy.cand=[];sy.ambig=false;sy.porCarpeta=!!sy.folder})};
+const _cp=compute;compute=function(){_cp();if(soloBase())S.res.subjects.forEach(s=>{if(!s.sy.refs.length)return;s.estado=s.no?"Falta recurso":s.pv?"Por verificar":"Cubierta";s.cls=s.no?"bad":s.pv?"":"ok"})};
+Object.assign(XPDEF,{sol_si:["Títulos con recurso",x=>x.disp==="Sí"],sol_pv:["Títulos por verificar",x=>x.disp==="Por verificar"],sol_no:["Títulos sin recurso",x=>x.disp==="No"]});
+function pintarDetalle(titulo,filas){const open=$("#xp").classList.contains("open");
+  $("#dcard").innerHTML=`<span class="dct">${titulo}</span>`+filas.map(([k,t,s,n,cl])=>`<button class="rw${open&&XPK===k?" on":""}" data-k="${k}"><span>${t} <small>(${s})</small></span><b class="num ${cl}">${nf(n)}</b><i></i></button>`).join("");
+  $$("#dcard .rw").forEach(b=>b.onclick=()=>{const k=b.dataset.k,was=$("#xp").classList.contains("open")&&XPK===k;$$("#dcard .rw").forEach(x=>x.classList.remove("on"));
+    if(was){$("#xp").classList.remove("open");return}XPK=k;b.classList.add("on");renderXP();$("#xp").classList.add("open")});if(open)renderXP()}
+function renderSolo(){const v=S.v,rows=v.rows.filter(x=>x.caso!=="Omitido"),sb=v.subjects;
+  const si=rows.filter(x=>x.disp==="Sí").length,pv=rows.filter(x=>x.disp==="Por verificar").length,no=rows.filter(x=>x.disp==="No").length,nc=rows.filter(x=>x.compra).length,nr=rows.filter(x=>x.revisar).length;
+  pintarDetalle("Cruce de los syllabus con la base de datos de la biblioteca",[["sol_si","Títulos con recurso","físico o digital, misma edición o superior",si,"pz"],["sol_pv","Títulos por verificar","parecidos, leyes, sitios web y otros",pv,""],["sol_no","Títulos sin recurso","no están en la base de datos",no,"ng"],["compra","Títulos por comprar","básica sin recurso físico ni digital",nc,""],["rev","Títulos por revisar","a mano",nr,""]]);
+  $("#aviso").hidden=true;$("#ib").classList.remove("on");$("#ibn").textContent="";
+  const{bas,si:bs,pv:bp}=cov(v.rows),cv=bas.length?(bp?pct(bs/bas.length)+"–"+pct((bs+bp)/bas.length):pct(bs/bas.length)):"—";
+  $("#semMeta").textContent=`${sb.length} syllabus · ${sb.filter(s=>s.cls==="ok").length} cubiertos · ${sb.filter(s=>s.cls==="bad").length} con títulos sin recurso · cobertura básica ${cv}`;
+  $("#verdict").textContent=`${nf(rows.length)} títulos en ${sb.length} syllabus, cruzados solo con la base de datos de la biblioteca (sin consolidado): ${nf(si)} con recurso, ${nf(pv)} por verificar y ${nf(no)} sin recurso. ${nc?`Hay ${nc} títulos de bibliografía básica para comprar.`:"No hay bibliografía básica para comprar."}`;$("#resBox").hidden=false;
+  const ok=si+pv+no===rows.length;$("#cuadre").innerHTML=`${nf(rows.length)} títulos = ${nf(si)} con recurso + ${nf(pv)} por verificar + ${nf(no)} sin recurso ${ok?'<span class="ok">cuadra</span>':'<span class="no">no cuadra</span>'}`;$("#cuaBox").hidden=false;
+  $('.tgl[data-t="mapbox"]').hidden=true;$("#mapbox").hidden=true;$("#uCount").textContent="Sin consolidado";$("#pCount").textContent="Programa según las carpetas del zip";$("#uDet").hidden=$("#pDet").hidden=$("#verU").hidden=$("#verP").hidden=true}
+const _rx=renderExtra;renderExtra=function(){$('.tgl[data-t="mapbox"]').hidden=false;$("#mapbox").hidden=false;if(soloBase()&&S.v)return renderSolo();_rx()};window.renderExtra=renderExtra;
+/* si después se carga un consolidado real, deja de ser «solo base» */
+/* ===== errores: se muestran en pantalla con su texto exacto, para poder reportarlos ===== */
+function mostrarError(msg){const l=$("#log");if(!l)return;l.innerHTML=`<b style="color:var(--neg)">Error:</b> ${esc(msg)} <span class="note">· copia este texto para revisarlo</span>`;lsSet("rs_ultimo_error",{msg:String(msg),t:new Date().toLocaleString("es-CL")})}
+addEventListener("error",e=>{if(e.message)mostrarError(e.message)});
+addEventListener("unhandledrejection",e=>mostrarError(e.reason&&e.reason.message||String(e.reason)));
 /* tarjeta 3: «Base de datos biblioteca»; si no cabe, solo «Base de datos» */
 function fitBase(){const l=$("#lblBase");l.textContent="Base de datos biblioteca";if(l.scrollWidth>l.clientWidth+1)l.textContent="Base de datos"}
 fitBase();addEventListener("resize",fitBase);addEventListener("load",fitBase);
@@ -1493,9 +1550,9 @@ const firma=(mode,f)=>`${mode}|${f.name}|${f.size}|${f.lastModified}`;
 async function getCon(f){const k=firma("con",f);let v=await idbGet(k);
   if(!v){try{v=await parseInWorker(await f.arrayBuffer(),f.name,"con")}catch(e){return readConsolidado(await f.arrayBuffer())}idbKeep(k,v,"con|"+f.name)}
   return conFromRows(v.rows,v.sheet)}
-async function getCat(f){const k=firma("cat",f);let v=await idbGet(k);if(v)return v;
+async function getCat(f){const k=firma("cat2",f);let v=await idbGet(k);if(v)return v;   /* cat2: ahora guarda también el tipo de material */
   try{const r=await parseInWorker(await f.arrayBuffer(),f.name,"cat");v=catFromRows(r.rows,f.name)}catch(e){if(e.message!=="worker")throw e;v=readCatalog(await f.arrayBuffer(),f.name)}
-  idbKeep(k,v,"cat|"+f.name);return v}
+  idbKeep(k,v,"cat2|"+f.name);return v}
 window.getCon=getCon;window.getCat=getCat;
 /* carpeta de los consolidados y archivos de existencias recordados */
 const canFS=!!window.showDirectoryPicker;
@@ -1531,10 +1588,27 @@ function estadoAuto(){const n=lsGet("rs_nivel","");const okC=!!S.con,okB=!!S.cat
   if(S.catLoading)ameta(`${okC?"Consolidado de "+n+" listo. ":""}Cargando la base de datos de la biblioteca en segundo plano… «Comparar» se activa al terminar.`);
   else if(okC&&okB)ameta(`Listo: consolidado de ${S.con.nivel} y base de datos de la biblioteca.`);
   else if(okC)ameta(`Listo el consolidado de ${S.con.nivel}. Falta la base de datos: toca «Elegir base de datos» (solo la primera vez).`,true)}
-async function autoLoad(nivel,gesto){if(!canFS){ameta("Este navegador no permite recordar carpetas: carga los archivos a mano en las casillas de abajo.",true);return}
-  const turno=++conTurno;marcarNivel(nivel);lsSet("rs_nivel",nivel);
-  try{let dir=await idbGet("dir");if(dir&&!(await permiso(dir,gesto)))dir=null;
-    if(!dir){if(!gesto){ameta(`Toca «${nivel}» para cargar la base de datos.`);return}ameta("Elige una vez la carpeta de OneDrive donde están los consolidados.");dir=await elegirDir();if(!dir)return}
+/* ===== memoria de datos: lo leído queda guardado y se usa aunque no se pueda abrir la carpeta (por ejemplo, dentro de SharePoint) ===== */
+const fake=m=>({name:m.name,size:m.size,lastModified:m.lastModified});
+const fechaCorta=t=>new Date(t).toLocaleDateString("es-CL");
+const _lcon=loadCon;loadCon=async function(f){await _lcon(f);if(S.con&&!S.con.vacio&&f&&f.name&&f.size!=null){const k="rs_mem_"+S.con.nivel,old=lsGet(k,null),mismo=old&&firma("con",old)===firma("con",f);
+  lsSet(k,{name:f.name,size:f.size,lastModified:f.lastModified,t:mismo?old.t:Date.now()})}};
+const _lcat=loadCat;loadCat=async function(files){await _lcat(files);if(S.cat&&files&&files.length)lsSet("rs_mem_cat",files.map(f=>({name:f.name,size:f.size,lastModified:f.lastModified,t:Date.now()})))};
+async function desdeMemoria(nivel){const m=lsGet("rs_mem_"+nivel,null);if(!m||!(await idbGet(firma("con",m))))return false;
+  await loadCon(fake(m));return m}
+async function baseDesdeMemoria(){const L=lsGet("rs_mem_cat",[]);if(!L.length)return false;for(const m of L)if(!(await idbGet(firma("cat2",m))))return false;
+  const fz=firmaFiles(L);if(fz===catFirma&&(S.cat||S.catLoading))return L;catFirma=fz;await loadCat(L.map(fake));return L}
+async function autoLoad(nivel,gesto){const turno=++conTurno;marcarNivel(nivel);lsSet("rs_nivel",nivel);
+  /* sin carpeta disponible (SharePoint u otro navegador): se usa lo que quedó guardado en este navegador */
+  let dir=null;if(canFS&&!enIframe){dir=await idbGet("dir");if(dir&&!(await permiso(dir,gesto)))dir=null}
+  if(!dir&&(enIframe||!canFS||!gesto||lsGet("rs_mem_"+nivel,null))){
+    const bm=baseDesdeMemoria();const m=await desdeMemoria(nivel);if(turno!==conTurno)return;const b=await bm;
+    if(m){const dias=Math.floor((Date.now()-m.t)/864e5),bd=b&&b[0]?Math.floor((Date.now()-(b[0].t||Date.now()))/864e5):0,viejo=dias>=7||bd>=7;
+      ameta(`Consolidado de ${nivel} desde la memoria del navegador (${m.name}, guardado el ${fechaCorta(m.t)})${b?` y base de datos guardada el ${fechaCorta(b[0].t||Date.now())}`:""}.`+(viejo?` Ojo: tiene ${Math.max(dias,bd)} días. Si los archivos se actualizaron, cárgalos de nuevo en las casillas 2 y 3.`:" Si un archivo cambió, cárgalo de nuevo en su casilla."),viejo);mostrarUbic();return}
+    if(enIframe||!canFS){ameta(`Primera vez aquí: carga el consolidado de ${nivel} en la casilla 2 y la base de datos en la casilla 3. Quedan guardados y la próxima vez basta tocar «${nivel}».`,true);return}
+    if(!gesto){ameta(`Toca «${nivel}» para cargar la base de datos.`);return}}
+  try{
+    if(!dir){ameta("Elige una vez la carpeta de OneDrive donde están los consolidados.");dir=await elegirDir();if(!dir)return}
     ameta(`Buscando el consolidado de ${nivel}…`);const con=await buscar(dir,n=>RX[nivel].test(n));if(turno!==conTurno)return;
     if(!con){ameta(`No encontré «Consolidado … ${nivel}» en la carpeta «${dir.name}» ni en sus subcarpetas.`,true);return}
     /* la base de datos parte en paralelo (sin esperar) y no se repite si ya está cargada */
@@ -1546,8 +1620,8 @@ async function autoLoad(nivel,gesto){if(!canFS){ameta("Este navegador no permite
     estadoAuto();if(base)await base}
   catch(e){fsError(e)}finally{mostrarUbic()}}
 $$("#nivel button").forEach(b=>b.addEventListener("click",()=>autoLoad(b.dataset.n,true)));
-$("#cambiaDir").addEventListener("click",async()=>{if(!canFS)return autoLoad("Pregrado",true);const d=await elegirDir();if(d){const n=lsGet("rs_nivel","");if(n)autoLoad(n,true)}});
-$("#cambiaCat").addEventListener("click",async()=>{if(!canFS)return autoLoad("Pregrado",true);const hs=await elegirCats();if(hs&&hs.length){catFirma="";const p=cargarBase(hs);estadoAuto();await p}});
+$("#cambiaDir").addEventListener("click",async()=>{if(!canFS||enIframe)return $("#fCon").click();const d=await elegirDir();if(d){const n=lsGet("rs_nivel","");if(n)autoLoad(n,true)}});
+$("#cambiaCat").addEventListener("click",async()=>{if(!canFS||enIframe)return $("#fCat").click();const hs=await elegirCats();if(hs&&hs.length){catFirma="";const p=cargarBase(hs);estadoAuto();await p}});
 /* al abrir: siempre parte en Pregrado; si el navegador ya tiene permiso, se carga solo */
 (async()=>{await mostrarUbic();marcarNivel("Pregrado");if(!new URLSearchParams(location.search).has("prueba"))autoLoad("Pregrado",false)})();
 /* inicio */
