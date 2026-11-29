@@ -1576,8 +1576,13 @@ function ponerCapsula(){const a=$(`#nivel button[data-n="${nivelActual}"]`),s=$(
   const ra=a.getBoundingClientRect(),rb=box.getBoundingClientRect(),bl=parseFloat(getComputedStyle(box).borderLeftWidth)||0;s.style.left=(ra.left-rb.left-bl)+"px";s.style.width=ra.width+"px"}
 function marcarNivel(n){nivelActual=n;$$("#nivel button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.n===n));ponerCapsula()}
 addEventListener("resize",ponerCapsula);if(document.fonts)document.fonts.ready.then(ponerCapsula);
+/* un Excel de base de datos de más de 60 MB (como el Historico Existencia completo, de 292 MB y 16 hojas) no se abre: botaría la página */
+const muyGrande=f=>/\.(xlsx|xlsm|xls)$/i.test(f.name)&&f.size>60*1048576;
 /* «Comparar» espera a que la base de datos termine de cargar (si no, la lista de compra saldría mal) */
-const _lc=loadCat;loadCat=async function(files){S.catLoading=true;ready();try{await _lc(files)}finally{S.catLoading=false;ready()}};
+const _lc=loadCat;loadCat=async function(files){const g=(files||[]).filter(muyGrande);
+  if(g.length){st("#sCat","err",`${g[0].name} pesa ${Math.round(g[0].size/1048576)} MB: guarda la hoja Existencia como CSV UTF-8 y carga ese archivo`);
+    ameta(`No se abrió «${g[0].name}» (${Math.round(g[0].size/1048576)} MB): es demasiado pesado y botaría la página. Usa la hoja Existencia guardada como CSV UTF-8.`,true);files=files.filter(f=>!muyGrande(f));if(!files.length)return}
+  S.catLoading=true;ready();try{await _lc(files)}finally{S.catLoading=false;ready()}};
 const _rd2=ready;ready=function(){_rd2();if(S.catLoading)$("#go").disabled=true};
 /* el nivel cambia solo el consolidado; la base de datos de la biblioteca es la misma para pregrado y postgrado y se carga una vez */
 let conTurno=0,catFirma="";
@@ -1593,7 +1598,7 @@ const fake=m=>({name:m.name,size:m.size,lastModified:m.lastModified});
 const fechaCorta=t=>new Date(t).toLocaleDateString("es-CL");
 const _lcon=loadCon;loadCon=async function(f){await _lcon(f);if(S.con&&!S.con.vacio&&f&&f.name&&f.size!=null){const k="rs_mem_"+S.con.nivel,old=lsGet(k,null),mismo=old&&firma("con",old)===firma("con",f);
   lsSet(k,{name:f.name,size:f.size,lastModified:f.lastModified,t:mismo?old.t:Date.now()})}};
-const _lcat=loadCat;loadCat=async function(files){await _lcat(files);if(S.cat&&files&&files.length)lsSet("rs_mem_cat",files.map(f=>({name:f.name,size:f.size,lastModified:f.lastModified,t:Date.now()})))};
+const _lcat=loadCat;loadCat=async function(files){await _lcat(files);files=(files||[]).filter(f=>!muyGrande(f));if(S.cat&&files.length)lsSet("rs_mem_cat",files.map(f=>({name:f.name,size:f.size,lastModified:f.lastModified,t:Date.now()})))};
 async function desdeMemoria(nivel){const m=lsGet("rs_mem_"+nivel,null);if(!m||!(await idbGet(firma("con",m))))return false;
   await loadCon(fake(m));return m}
 async function baseDesdeMemoria(){const L=lsGet("rs_mem_cat",[]);if(!L.length)return false;for(const m of L)if(!(await idbGet(firma("cat2",m))))return false;
@@ -1613,7 +1618,8 @@ async function autoLoad(nivel,gesto){const turno=++conTurno;marcarNivel(nivel);l
     if(!con){ameta(`No encontré «Consolidado … ${nivel}» en la carpeta «${dir.name}» ni en sus subcarpetas.`,true);return}
     /* la base de datos parte en paralelo (sin esperar) y no se repite si ya está cargada */
     let hs=await idbGet("cats")||[],ok=[];for(const h of hs)if(await permiso(h,gesto))ok.push(h);
-    if(!ok.length){const ex=await buscar(dir,n=>/(existencia|ejemplares).*\.(xlsx|xls|csv)$/i.test(n));if(ex)ok=[ex.h]}
+    /* base de datos en la carpeta: siempre el CSV; un Excel solo si no hay CSV y es liviano (el Historico completo bota la página) */
+    if(!ok.length){const ex=await buscar(dir,n=>/(existencia|ejemplares).*\.(csv|txt)$/i.test(n))||await buscar(dir,n=>/(existencia|ejemplares).*\.(xlsx|xls)$/i.test(n));if(ex&&!muyGrande(ex.f))ok=[ex.h]}
     const base=ok.length?cargarBase(ok):null;
     /* si se cambia de nivel mientras carga, gana el último elegido */
     ameta(`Cargando ${con.f.name}…`);await getCon(con.f);if(turno!==conTurno)return;await loadCon(con.f);if(turno!==conTurno)return;
