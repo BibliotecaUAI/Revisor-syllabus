@@ -513,6 +513,12 @@ table.t tbody tr>td:first-child{font-style:normal;font-weight:600}
 .mapt .sel.sm{max-width:300px;width:100%}
 .mapt tr.sinpar>td:first-child{box-shadow:inset 3px 0 0 var(--neg)}
 .maph{font-size:14px;margin:18px 0 4px}
+/* informe de lectura de los syllabus */
+.lect{display:flex;flex-direction:column;gap:2px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #E3E5E8}
+.lect>b{font-family:var(--head);color:var(--ink)}
+.lect .lp{margin:6px 0 0;font-weight:600;color:var(--ink)}
+.lect ul{margin:2px 0 0;padding-left:18px}
+.lx{color:var(--plomo)}.lx.mal{color:var(--neg);font-weight:600}
 /* base de datos automática */
 .auto{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .alab{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--plomo)}
@@ -743,7 +749,10 @@ async function pdfRead(buf){const doc=await pdfjsLib.getDocument({data:buf}).pro
     flush();out.push(...L.map(l=>l.t));
     let an=[];try{an=await page.getAnnotations()}catch(e){}
     for(const a of an){const u=a.url||a.unsafeUrl;if(!u||a.subtype!=="Link")continue;const y1=a.rect[1],y2=a.rect[3];
-      const i=L.findIndex(l=>l.y>=y1-3&&l.y<=y2+3);if(i<0)continue;links.push({anchor:L[i].t,ctx:(i>0?L[i-1].t+" ":"")+L[i].t,url:u})}}
+      const i=L.findIndex(l=>l.y>=y1-3&&l.y<=y2+3);if(i<0)continue;links.push({anchor:L[i].t,ctx:(i>0?L[i-1].t+" ":"")+L[i].t,url:u})}
+    try{page.cleanup()}catch(e){}}
+  /* se cierra el PDF al terminar de leerlo: antes quedaba abierto en memoria y, con muchos syllabus, Edge se quedaba sin memoria */
+  try{await doc.destroy()}catch(e){}
   return{lines:out,links}}
 async function docxRead(buf){const r=await mammoth.extractRawText({arrayBuffer:buf});const links=[];
   try{const h=await mammoth.convertToHtml({arrayBuffer:buf});const d=new DOMParser().parseFromString(h.value,"text/html");
@@ -1471,16 +1480,43 @@ $("#xpv").onclick=()=>{const m={c1:"c1",c2:"c2",c3:"c3",compra:"compra",rev:"rev
 /* tarjetas de asignaturas: si el nombre no cabe en 2 líneas, la letra se achica hasta que cabe completo */
 function fitNames(){$$("#asigs .it .nm").forEach(n=>{let f=12.5;n.style.fontSize=f+"px";while(n.scrollHeight>n.clientHeight+1&&f>9){f-=.5;n.style.fontSize=f+"px"}})}
 /* antes de comparar se muestra solo lo cargado (los syllabus que llegaron, por carpeta), nunca un programa cualquiera del consolidado */
-let SYLN=[],lastFiles=null;
-async function listSyl(){const out=[];for(const f of S.sylFiles||[]){const n=f.name.toLowerCase();
-    if(n.endsWith(".zip")){try{f._z=f._z||await JSZip.loadAsync(await f.arrayBuffer());for(const e of Object.values(f._z.files)){const en=e.name.toLowerCase();if(e.dir||en.includes("__macosx")||en.split("/").pop().startsWith("~$"))continue;
-      if(en.endsWith(".pdf")||en.endsWith(".docx")){const p=e.name.split("/").filter(Boolean);out.push({folder:p.length>1?p[p.length-2]:"",name:p[p.length-1]})}}}catch(e){}}
-    else if(n.endsWith(".pdf")||n.endsWith(".docx"))out.push({folder:"",name:f.name})}SYLN=out}
+let SYLN=[],SYLX=[],lastFiles=null;
+/* archivos que no se pueden leer por su formato (se avisan; los de sistema se ignoran) */
+const SISTEMA=/^(desktop\.ini|thumbs\.db|\.ds_store)$/i;
+const motivoFormato=n=>/\.doc$/i.test(n)?"Word antiguo (.doc): guárdalo como .docx":/\.(jpe?g|png|tiff?|bmp|gif|heic)$/i.test(n)?"es una imagen: no tiene texto":`formato no compatible (.${(n.split(".").pop()||"?").toLowerCase()})`;
+async function listSyl(){const out=[],no=[];for(const f of S.sylFiles||[]){const n=f.name.toLowerCase();
+    if(n.endsWith(".zip")){try{f._z=f._z||await JSZip.loadAsync(await f.arrayBuffer());for(const e of Object.values(f._z.files)){const en=e.name.toLowerCase(),base=e.name.split("/").pop();if(e.dir||en.includes("__macosx")||base.startsWith("~$")||base.startsWith(".")||SISTEMA.test(base))continue;
+      const p=e.name.split("/").filter(Boolean),it={folder:p.length>1?p[p.length-2]:"",name:p[p.length-1]};if(en.endsWith(".pdf")||en.endsWith(".docx"))out.push(it);else no.push({...it,motivo:motivoFormato(base)})}}catch(e){no.push({folder:"",name:f.name,motivo:"el zip está dañado o no se pudo abrir"})}}
+    else if(n.endsWith(".pdf")||n.endsWith(".docx"))out.push({folder:"",name:f.name});else no.push({folder:"",name:f.name,motivo:motivoFormato(f.name)})}SYLN=out;SYLX=no}
+/* informe de lectura: cuántos archivos se leyeron bien y cuáles revisar */
+function informeLectura(){const tot=SYLN.length+SYLX.length;const L=S.syl||[];const nom=s=>s.file.split("/").pop();
+  const err=L.filter(s=>s.error),sinTexto=L.filter(s=>!s.error&&!(s.lines||[]).length),sinCitas=L.filter(s=>!s.error&&(s.lines||[]).length&&!s.refs.length),pocas=L.filter(s=>s.refs.length>0&&s.refs.length<3);
+  const ok=L.length-err.length-sinTexto.length;return{tot:tot||L.length,ok,err,sinTexto,sinCitas,pocas,noLeg:SYLX,nom,problemas:err.length+sinTexto.length+sinCitas.length+SYLX.length,revisar:pocas.length}}
+function renderLectura(){if(!S.res)return;const r=informeLectura();let box=$("#lectura");if(!box){$("#ipop .ipt").insertAdjacentHTML("afterend",'<div id="lectura" class="lect"></div>');box=$("#lectura")}
+  const li=(a,f)=>a.map(x=>`<li>«${esc(x.name||r.nom(x))}»${f?": "+f(x):""}</li>`).join("");
+  box.innerHTML=`<b>Se leyeron ${r.ok} de ${r.tot} archivos</b>`+
+    (r.noLeg.length?`<p class="lp">No se pueden leer (${r.noLeg.length}):</p><ul>${li(r.noLeg,x=>esc(x.motivo))}</ul>`:"")+
+    (r.err.length?`<p class="lp">Dañados o protegidos (${r.err.length}):</p><ul>${li(r.err)}</ul>`:"")+
+    (r.sinTexto.length?`<p class="lp">Sin texto, probablemente escaneados (${r.sinTexto.length}):</p><ul>${li(r.sinTexto)}</ul>`:"")+
+    (r.sinCitas.length?`<p class="lp">Con texto, pero sin bibliografía encontrada (${r.sinCitas.length}):</p><ul>${li(r.sinCitas)}</ul>`:"")+
+    (r.pocas.length?`<p class="lp">Muy pocas citas: revísalos a mano (${r.pocas.length}):</p><ul>${li(r.pocas,x=>x.refs.length+(x.refs.length===1?" cita":" citas"))}</ul>`:"")+
+    (!r.problemas&&!r.revisar?'<p class="lp">Todos los archivos se leyeron bien.</p>':"");
+  /* el botón «i» se enciende también por problemas de lectura */
+  const nAv=+($("#ibn").textContent||0),n=nAv+r.problemas+r.revisar;$("#ib").classList.toggle("on",n>0);$("#ibn").textContent=n||"";
+  lecturaLog()}
+function lecturaLog(){if(!S.res)return;const r=informeLectura(),l=$("#log");if(!l||/Lectura:/.test(l.textContent))return;
+  l.insertAdjacentHTML("beforeend",` <span class="lx${r.problemas?" mal":""}">Lectura: ${r.ok} de ${r.tot} archivos leídos${r.problemas?` · ${r.problemas} no legibles o sin bibliografía`:""}${r.revisar?` · ${r.revisar} con muy pocas citas`:""}${r.problemas||r.revisar?" (detalle en el botón «i» del Resultado)":""}.</span>`)}
+/* el mensaje final de «Listo» se escribe después del cruce: ahí se agrega la lectura */
+const _sl=setLog;setLog=function(t,p){_sl(t,p);if(/^Listo:/.test(String(t)))lecturaLog()};
 function renderLoaded(){const box=$("#asigs");
   if(!SYLN.length){$("#aTit").textContent="Syllabus cargados";$("#aCount").textContent=S.sylFiles?"Leyendo la lista…":"Sin syllabus";box.innerHTML='<p class="vacio">Carga los syllabus: aquí aparecen los que llegaron. Al comparar, la unidad y el programa se detectan solos.</p>';return}
   const grupos=new Map();SYLN.forEach(s=>{const g=s.folder||"Sin carpeta";if(!grupos.has(g))grupos.set(g,[]);grupos.get(g).push(s)});
   $("#aTit").textContent="Syllabus cargados";$("#aCount").textContent=`${SYLN.length} archivo${SYLN.length>1?"s":""}${grupos.size>1?` · ${grupos.size} carpetas`:""} · la unidad y el programa se detectan al comparar`;
-  let h="",k=0;for(const[g,L]of grupos){h+=`<div class="yr">${esc(g)}</div><div class="grid">${L.map(s=>itHTML(s.name.replace(/\.(pdf|docx)$/i,""),"","","",k++,"pend")).join("")}</div>`}box.innerHTML=h}
+  let h="",k=0;for(const[g,L]of grupos){h+=`<div class="yr">${esc(g)}</div><div class="grid">${L.map(s=>itHTML(s.name.replace(/\.(pdf|docx)$/i,""),"","","",k++,"pend")).join("")}</div>`}
+  /* archivos que no se podrán leer por su formato: se avisan antes de comparar */
+  if(SYLX.length){$("#aCount").textContent=`${SYLN.length} legibles de ${SYLN.length+SYLX.length} archivos · ${SYLX.length} no se pueden leer`;
+    h+=`<div class="yr" style="color:var(--neg)">No se pueden leer (${SYLX.length})</div><div class="grid">${SYLX.map(s=>itHTML(s.name,"","d-bad",s.motivo,k++,"err")).join("")}</div>`}
+  box.innerHTML=h}
 const _ra=renderAsig;renderAsig=function(live,...a){if(!live&&!S.res)renderLoaded();else _ra(live,...a);fitNames()};
 const _ready=ready;ready=function(){_ready();if(S.sylFiles&&S.sylFiles!==lastFiles){lastFiles=S.sylFiles;renderAsig();listSyl().then(()=>{if(!S.res)renderAsig()})}};
 renderAsig();
@@ -1512,8 +1548,11 @@ function renderSolo(){const v=S.v,rows=v.rows.filter(x=>x.caso!=="Omitido"),sb=v
   $("#verdict").textContent=`${nf(rows.length)} títulos en ${sb.length} syllabus, cruzados solo con la base de datos de la biblioteca (sin consolidado): ${nf(si)} con recurso, ${nf(pv)} por verificar y ${nf(no)} sin recurso. ${nc?`Hay ${nc} títulos de bibliografía básica para comprar.`:"No hay bibliografía básica para comprar."}`;$("#resBox").hidden=false;
   const ok=si+pv+no===rows.length;$("#cuadre").innerHTML=`${nf(rows.length)} títulos = ${nf(si)} con recurso + ${nf(pv)} por verificar + ${nf(no)} sin recurso ${ok?'<span class="ok">cuadra</span>':'<span class="no">no cuadra</span>'}`;$("#cuaBox").hidden=false;
   $('.tgl[data-t="mapbox"]').hidden=true;$("#mapbox").hidden=true;$("#uCount").textContent="Sin consolidado";$("#pCount").textContent="Programa según las carpetas del zip";$("#uDet").hidden=$("#pDet").hidden=$("#verU").hidden=$("#verP").hidden=true}
-const _rx=renderExtra;renderExtra=function(){$('.tgl[data-t="mapbox"]').hidden=false;$("#mapbox").hidden=false;if(soloBase()&&S.v)return renderSolo();_rx()};window.renderExtra=renderExtra;
+const _rx=renderExtra;renderExtra=function(){$('.tgl[data-t="mapbox"]').hidden=false;$("#mapbox").hidden=false;if(soloBase()&&S.v)renderSolo();else _rx();if(window.renderLectura)renderLectura()};window.renderExtra=renderExtra;
 /* si después se carga un consolidado real, deja de ser «solo base» */
+/* Revisar títulos NO recuerda cambios entre sesiones (decisión de Pablo, 29-11-2026): cada cruce parte limpio del consolidado oficial.
+   Se borra lo que haya quedado guardado de la prueba anterior. */
+try{localStorage.removeItem("rs_decisiones")}catch(e){}
 /* ===== errores: se muestran en pantalla con su texto exacto, para poder reportarlos ===== */
 function mostrarError(msg){const l=$("#log");if(!l)return;l.innerHTML=`<b style="color:var(--neg)">Error:</b> ${esc(msg)} <span class="note">· copia este texto para revisarlo</span>`;lsSet("rs_ultimo_error",{msg:String(msg),t:new Date().toLocaleString("es-CL")})}
 addEventListener("error",e=>{if(e.message)mostrarError(e.message)});
