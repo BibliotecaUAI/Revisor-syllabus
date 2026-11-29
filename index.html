@@ -557,7 +557,7 @@ table.t tbody tr>td:first-child{font-style:normal;font-weight:600}
     <button class="cv jp on" id="j1" data-p="p1" data-go="s1"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg></span><span class="n">1</span><span class="tx"><span class="no">Paso</span><span class="nm">Cargar</span><span class="ds">Syllabus, consolidado y existencias</span></span><span class="bl"></span></button>
     <button class="cv jp" id="j2" data-p="p2" data-go="s2" disabled><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="18" r="2.5"/></svg></span><span class="n">2</span><span class="tx"><span class="no">Paso</span><span class="nm">Resultado</span><span class="ds">Programa, cifras y asignaturas</span></span><span class="bl"></span></button>
     <button class="cv jp" id="j3" data-p="p3" data-go="s3" disabled><span class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></span><span class="n">3</span><span class="tx"><span class="no">Paso</span><span class="nm">Revisar</span><span class="ds">Título por título, dudosos primero</span></span><span class="bl"></span></button>
-    <button class="cv jp" id="j4" data-p="p4" data-go="s4" disabled><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/></svg></span><span class="n">4</span><span class="tx"><span class="no">Paso</span><span class="nm">Exportar</span><span class="ds">Excel con Guía, Cruce y Tablas</span></span><span class="bl"></span></button>
+    <button class="cv jp" id="j4" data-p="p4" data-go="s4" disabled><span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/></svg></span><span class="n">4</span><span class="tx"><span class="no">Paso</span><span class="nm">Exportar</span><span class="ds">Excel con Cruce y Tablas</span></span><span class="bl"></span></button>
   </nav>
 </div></div>
 <!-- al bajar: el título se va y quedan fijos solo los pasos -->
@@ -661,9 +661,9 @@ table.t tbody tr>td:first-child{font-style:normal;font-weight:600}
     <div class="sepx"></div>
     <!-- ===== 4 · Exportar ===== -->
     <section class="sec2" id="s4" hidden>
-      <div class="cband"><h2><span>4</span>Exportar</h2><div class="r2"><span class="chip2">Excel · 6 hojas</span></div></div>
+      <div class="cband"><h2><span>4</span>Exportar</h2><div class="r2"><span class="chip2">Excel · 7 hojas</span></div></div>
       <div class="cwrap"><div class="cbody" id="p4">
-        <div class="exp"><p>Un Excel con la Guía, el Cruce (formato del consolidado), las Tablas y el respaldo de lo leído. Lo que sale va en rojo a «Títulos Sacados de Syllabus».</p><button class="btn" id="dl">Descargar Excel</button></div>
+        <div class="exp"><p>Un Excel con dos hojas listas para pegar en el consolidado («Nuevos para pegar» al final y «Salen para pegar» en «Títulos Sacados de Syllabus»), más el Cruce, las Tablas y el respaldo de lo leído. Lo que sale va en rojo a «Títulos Sacados de Syllabus».</p><button class="btn" id="dl">Descargar Excel</button></div>
         <div class="outs" id="outs"></div>
         <div class="toast" id="toast" aria-live="polite"></div>
       </div></div>
@@ -681,7 +681,7 @@ table.t tbody tr>td:first-child{font-style:normal;font-weight:600}
         <li class="et"><span class="c">1</span><span><b>Leer syllabus</b><small id="e1">Esperando archivos</small></span></li>
         <li class="et"><span class="c">2</span><span><b>Cruzar con el consolidado</b><small id="e2">Título por título</small></span></li>
         <li class="et"><span class="c">3</span><span><b>Buscar en existencias</b><small id="e3">FOLIO y Alma</small></span></li>
-        <li class="et"><span class="c">4</span><span><b>Preparar el Excel</b><small id="e4">Guía, Cruce y Tablas</small></span></li>
+        <li class="et"><span class="c">4</span><span><b>Preparar el Excel</b><small id="e4">Cruce y Tablas</small></span></li>
       </ol></div>
     <div class="mg" id="resBox" hidden><b>En una frase</b><span id="verdict"></span></div>
     <div class="mg" id="cuaBox" hidden><b>Cuadre</b><span id="cuadre"></span></div>
@@ -1137,13 +1137,13 @@ function renderTable(){const fa=$("#fAsig").value;const onlyS=fa!==""?S.syl[+fa]
 function rerender(){const y=$(".tblwrap").scrollTop;renderAll();$(".tblwrap").scrollTop=y}
 function renderOuts(){const c=S.v.cuadre;const nc=S.v.rows.filter(x=>x.compra).length;
   $("#outs").innerHTML=[[c.nuevo,"1. Nuevos","→ se agregan al consolidado"],[c.ya,"2. Ya estaban","→ se dejan igual"],[c.conSale,"3. Ya no están","→ en rojo, a «Títulos Sacados de Syllabus»"],
-  [nc,"Lista de compra","→ solo básica, misma edición o superior, una sola compra por libro"],[S.v.subjects.length,"Asignaturas",S.v.progs.length>1?`→ de ${S.v.progs.length} programas`:"→ correspondencia y año de versión"],[c.conTotal,"Filas del consolidado revisadas","→ cuadre en la hoja Guía"]]
+  [nc,"Lista de compra","→ solo básica, misma edición o superior, una sola compra por libro"],[S.v.subjects.length,"Asignaturas",S.v.progs.length>1?`→ de ${S.v.progs.length} programas`:"→ correspondencia y año de versión"],[c.conTotal,"Filas del consolidado revisadas","→ cuadre en las notas al margen"]]
   .map(([v,t,d])=>`<div class="out glass"><span class="v num">${v}</span><h3>${t}</h3><span class="to">${d}</span></div>`).join("")}
 const LEARN={
 p1:`<span class="lbl">Cómo leerlo</span><h3>Qué entra</h3><ol><li><b>Syllabus</b>: el zip tal como llega por correo, o los PDF y Word sueltos.</li><li><b>Consolidado</b>: el Excel de pregrado o postgrado, sin modificarlo.</li><li><b>Existencias</b>: la hoja <b>Existencia</b> del Historico Existencia (mejor exportada aparte, en CSV) y, si lo tienes, BUAI_Ejemplares de Alma.</li></ol><div class="tip">Del Historico Existencia solo se lee la hoja Existencia; las hojas con datos personales no se abren.</div>`,
 p2:`<span class="lbl">Cómo leerlo</span><h3>Barra de cada asignatura</h3><ol><li><b>Negro</b>: básica que ya tenemos (física o digital, misma edición o superior).</li><li><b>Plata</b>: por verificar (parecidos o acceso libre).</li><li><b>Rojo</b>: básica sin recurso: se compra.</li></ol><div class="tip">Si una asignatura del consolidado no trae syllabus, no se hace nada. Márcala como «Ya no se dicta» solo si salió de la malla.</div>`,
 p3:`<span class="lbl">Cómo leerlo</span><h3>Los 3 casos</h3><ol><li><b>1. Nuevo</b>: se agrega.</li><li><b>2. Ya estaba</b>: se deja igual (también su tipo).</li><li><b>3. Ya no está</b>: en rojo, pasa a «Títulos Sacados de Syllabus». No se borra.</li></ol><div class="tip">Si la lectura del PDF cortó mal una referencia, márcala como «Omitir».</div>`,
-p4:`<span class="lbl">Cómo leerlo</span><h3>Qué trae el Excel</h3><ol><li><b>Guía</b>: cómo leerlo y el cuadre de totales.</li><li><b>Cruce</b>: una fila por título, con el formato del consolidado.</li><li><b>Tablas</b>: resumen de los 3 casos, compra y cobertura.</li></ol><div class="tip">El HRID, los ejemplares y los links quedan en «Observación», agregados sin borrar lo que ya tenía.</div>`};
+p4:`<span class="lbl">Cómo leerlo</span><h3>Qué trae el Excel</h3><ol><li><b>Nuevos para pegar</b>: solo lo nuevo, con las columnas del consolidado; se pega al final.</li><li><b>Salen para pegar</b>: en rojo; se pega en «Títulos Sacados de Syllabus».</li><li><b>Cruce</b>: una fila por título, con el formato del consolidado.</li><li><b>Tablas</b>: resumen de los 3 casos, compra y cobertura.</li></ol><div class="tip">El HRID, los ejemplares y los links quedan en «Observación», agregados sin borrar lo que ya tenía.</div>`};
 
 /* ===================== navegación ===================== */
 /* página continua: cada paso es una sección del acordeón. show() abre esa sección, cierra las demás y la alinea bajo la barra de pasos (goSec, al final) */
@@ -1241,7 +1241,7 @@ $("#go").onclick=async()=>{$("#go").disabled=true;try{S.res=null;etapa(0,"Prepar
     S.vu="";S.vp="";S.showAll=false;S.forceProg="";
     renderAll();
     etapa(2,S.cat?`${S.cat.recs.length.toLocaleString("es-CL")} títulos revisados`:"Sin existencias cargadas");setLog("Buscando los títulos nuevos en las existencias…",80);await sleep(500);
-    etapa(3,"Guía, Cruce y Tablas");setLog("Preparando el Excel…",92);await sleep(400);
+    etapa(3,"Cruce y Tablas");setLog("Preparando el Excel…",92);await sleep(400);
     etapa(4);$("#e4").textContent="Listo para descargar";
     setLog(`Listo: ${S.syl.length} syllabus, ${nref} referencias, ${loadedProgs().length>1?loadedProgs().length+" programas":"programa «"+loadedProgs()[0]+"»"}.`+(bad.length?` Ojo: no se leyó bibliografía en ${bad.map(s=>s.file.split("/").pop()).join(", ")}.`:""),100);
     $$(".jp").forEach(j=>j.disabled=false);if(window.unlock)unlock();await sleep(500);show("j2");window.__listo2=true}
@@ -1255,6 +1255,10 @@ function fmtRow(row){row.eachCell({includeEmpty:true},c=>{const v=c.value&&c.val
 function hdr(row){row.eachCell(c=>{c.fill=BLACK;c.font=WHITE;c.alignment={horizontal:"center",vertical:"middle",wrapText:true}});row.height=32}
 function addSheet(wb,name,head,data,widths){const ws=wb.addWorksheet(name,{views:[{state:"frozen",ySplit:1}]});hdr(ws.addRow(head));data.forEach(r=>fmtRow(ws.addRow(r)));
   (widths||[]).forEach((w,i)=>ws.getColumn(i+1).width=w);ws.autoFilter={from:{row:1,column:1},to:{row:1,column:head.length}};return ws}
+/* ancho de cada columna según su contenido: así no quedan columnas angostas con filas altísimas */
+function anchoCol(h){const n=norm(h);if(!n)return 6;if(/^titulo autor$|^referencia$/.test(n))return 70;if(/^observacion|^que (difiere|se debe hacer)|^motivo|^tambien lo pide|^fuente/.test(n))return 45;
+  if(/^(asignatura|programa|unidad academica|archivo)/.test(n))return 32;if(/^biblioteca$|^estado|^formato|^tipo/.test(n))return 18;return Math.max(16,Math.min(20,String(h).length+2))}
+function anchos(ws,head){head.forEach((h,i)=>ws.getColumn(i+1).width=anchoCol(h));ws.getRow(1).height=48}
 let TNUM=0;
 function addTabla(ws,top,head,data,total){TNUM++;const name="Tabla"+TNUM;const rows=total?[...data,total]:data;
   ws.addTable({name,ref:"A"+top,headerRow:true,style:{theme:"TableStyleLight15",showRowStripes:false},columns:head.map(h=>({name:h})),rows:rows.length?rows:[head.map(()=>"")]});
@@ -1331,9 +1335,15 @@ $("#dl").onclick=async()=>{if(!S.res)return;TNUM=0;const R=S.v,wb=new ExcelJS.Wo
     ["4. Hojas",""],["Tablas","Resumen de los 3 casos, compra, casos por asignatura y cobertura."],["Syllabus (zip)","La bibliografía tal como viene en los syllabus nuevos."],["Consolidado","Las filas del programa en el consolidado, sin cambios."],
     ["Asignaturas","Correspondencia entre syllabus y consolidado, año de versión y asignaturas sin syllabus."],["Cruce","Una fila por título. Las primeras columnas son el análisis; después viene el formato del consolidado."],
     ["5. Límites",""],["Lectura automática","La lectura de PDF puede cortar o unir citas, y los parecidos de 70 a 84 se revisan a mano. Revisa la hoja Cruce antes de pegar."]];
-  const g=wb.addWorksheet("Guía");hdr(g.addRow(["Tema","Explicación"]));G.forEach(([t,e])=>{const r=g.addRow([t,e]);r.eachCell({includeEmpty:true},cc=>cc.alignment={horizontal:"left",vertical:"middle",wrapText:true});
-    if(!e){g.mergeCells(r.number,1,r.number,2);r.getCell(1).font={bold:true,size:12}}else r.getCell(1).font={bold:true};if(t===C3)r.eachCell(cc=>{cc.fill=RED})});
-  g.getColumn(1).width=34;g.getColumn(2).width=110;g.views=[{state:"frozen",ySplit:1}];
+  /* la hoja «Guía» ya no se genera (decisión de Pablo, 29-11-2026): el cuadre y los avisos están en la página */
+  /* HOJAS PARA PEGAR (opción A, 29-11-2026): mismas columnas y mismo orden que el consolidado real, incluidas las columnas sin título.
+     «Nuevos para pegar»: se pegan al final del consolidado. «Salen para pegar»: en rojo, se pegan en «Títulos Sacados de Syllabus». */
+  const HF=S.con.head.map(h=>String(h??""));const ult=HF.reduce((m,h,i)=>h.trim()?i:m,0);const HFc=HF.slice(0,ult+1);
+  const completa=z=>{const arr=HFc.map(()=>"");HI.forEach(([h,i],k)=>{if(i<arr.length)arr[i]=z.v[k]??""});return arr};
+  const nuevosP=cr.filter(z=>z.caso===C1&&z.o===0),salenP=cr.filter(z=>z.caso===C3);
+  const wsN=addSheet(wb,"Nuevos para pegar",HFc,nuevosP.map(completa));anchos(wsN,HFc);
+  const wsS=addSheet(wb,"Salen para pegar",[...HFc,"Fila que tenía en el consolidado"],salenP.map(z=>[...completa(z),z.a[6]]));anchos(wsS,[...HFc,"Fila"]);
+  wsS.eachRow((r,i)=>{if(i>1)r.eachCell({includeEmpty:true},cc=>{cc.fill=RED;cc.font=REDF})});
   // Tablas
   const td=wb.addWorksheet("Tablas");td.getCell("A1").value=`Resumen del cruce · ${PL} · syllabus nuevos vs consolidado`;td.getCell("A1").font={bold:true,size:13};
   let top=addTabla(td,3,["Caso","Qué significa","Qué se hace","Títulos del syllabus","Filas del consolidado"],[[C1,SIGNIF[C1],HACER[C1],c.nuevo,0],[C2,SIGNIF[C2],HACER[C2],c.ya,c.conYa],[C3,SIGNIF[C3],HACER[C3],0,c.conSale]],["Total","","",c.syl,c.conYa+c.conSale]);
@@ -1352,7 +1362,7 @@ $("#dl").onclick=async()=>{if(!S.res)return;TNUM=0;const R=S.v,wb=new ExcelJS.Wo
   td.getColumn(6).numFmt="0%";td.getColumn(7).numFmt="0%";[42,40,34,16,16,14,14].forEach((w,i)=>td.getColumn(i+1).width=w);
   // Syllabus, Consolidado, Asignaturas
   addSheet(wb,"Syllabus (zip)",["Archivo","Programa","Asignatura (syllabus)","Año de versión","Tipo en syllabus","Referencia","Links"],S.syl.filter(sy=>R.progs.includes(sy.prog)).flatMap(sy=>sy.refs.map(r=>[sy.file.split("/").pop(),sy.prog,sy.subject,sy.version,r.tipoOverride||r.tipo,r.ref,(r.links||[]).join(" · ")])),[34,30,30,12,14,80,50]);
-  addSheet(wb,"Consolidado",["Fila en consolidado",...HI.map(([h])=>h)],prog.map(r=>[r.fila,...fromRaw(r)]),[11]);
+  const wsC=addSheet(wb,"Consolidado",["Fila en consolidado",...HI.map(([h])=>h)],prog.map(r=>[r.fila,...fromRaw(r)]));anchos(wsC,["Fila en consolidado",...HI.map(([h])=>h)]);wsC.getColumn(1).width=12;
   addSheet(wb,"Asignaturas",["Archivo","Programa","Asignatura (syllabus)","Asignatura en el consolidado","Año de versión","Referencias","Estado","Observación"],
     [...R.subjects.map(s=>[s.sy.file.split("/").pop(),s.prog,s.name,s.map||"(no está: registrar completa)",s.sy.version,s.n,s.estado,s.sy.error||(!s.sy.refs.length?"No se leyó bibliografía: revisar el archivo.":!s.map?"No calza con ninguna asignatura del consolidado: revisar.":s.sy.ambig?"La asignatura se repite en otro programa: confirmar el programa.":"")]),
      ...R.sinSyl.map(s=>["—",s.prog,"—",s.asig,"—",s.n,s.nodicta?"Ya no se dicta":"Sin syllabus",s.nodicta?"Sus títulos salen (en rojo en el Cruce).":"No llegó syllabus: no se hace nada."])],[34,30,30,40,12,11,20,50]);
@@ -1361,7 +1371,7 @@ $("#dl").onclick=async()=>{if(!S.res)return;TNUM=0;const R=S.v,wb=new ExcelJS.Wo
   for(const z of cr){const r=ws.addRow([...z.a,...z.v]);fmtRow(r);if(z.link&&pos("observacion")>=0){const cell=r.getCell(oc);linkCell(cell,String(cell.value??""),z.link);cell.font={color:{argb:"FF1B2A4A"},underline:true}}
     if(z.caso===C3)r.eachCell({includeEmpty:true},cc=>{cc.fill=RED;cc.font=REDF})}
   ws.autoFilter={from:{row:1,column:1},to:{row:1,column:A.length+HI.length}};
-  A.forEach((h,i)=>ws.getColumn(i+1).width=/Qué|Fuente|También/.test(h)?46:/Asignatura|Programa|compra/.test(h)?30:16);HI.forEach(([h],i)=>ws.getColumn(A.length+i+1).width=/titulo autor/.test(norm(h))?70:/observacion$/.test(norm(h))?46:/asignatura/.test(norm(h))?30:16);
+  anchos(ws,[...A,...HI.map(([h])=>h)]);
   wb.worksheets.forEach((w,i)=>w.orderNo=i);
   const buf=await wb.xlsx.writeBuffer();window.__xlsx=buf;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   a.download=`Cruce syllabus - ${PL.slice(0,60)} - ${hoy.replace(/\//g,"-")}.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
